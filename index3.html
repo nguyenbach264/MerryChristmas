@@ -1,0 +1,1019 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Trái Tim 3D</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      overflow: hidden;
+      background:
+        radial-gradient(ellipse 78% 68% at 50% 50%, #12254d 0%, #0a1632 50%, #050b1c 100%);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      user-select: none;
+      position: relative;
+    }
+
+    /* Dải bụi Ngân Hà chéo sáng dịu làm nền vũ trụ sâu thẳm (không lấn át trái tim) */
+    body::before,
+    body::after {
+      content: "";
+      position: fixed;
+      inset: -25%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    body::before {
+      background:
+        radial-gradient(ellipse 84% 20% at 50% 50%, rgba(84, 148, 240, 0.34) 0%, rgba(44, 86, 178, 0.18) 44%, rgba(5, 11, 28, 0) 78%),
+        radial-gradient(ellipse 56% 12% at 35% 46%, rgba(162, 212, 255, 0.2) 0%, rgba(56, 108, 198, 0.09) 48%, rgba(5, 11, 28, 0) 78%),
+        radial-gradient(ellipse 50% 11% at 68% 54%, rgba(132, 186, 252, 0.18) 0%, rgba(44, 86, 178, 0.08) 48%, rgba(5, 11, 28, 0) 76%);
+      transform: rotate(-24deg);
+      animation: galaxyDrift 22s ease-in-out infinite alternate;
+    }
+
+    body::after {
+      background:
+        radial-gradient(circle at 50% 50%, rgba(16, 32, 68, 0) 40%, rgba(2, 5, 16, 0.46) 100%);
+    }
+
+    @keyframes galaxyDrift {
+      0% { transform: rotate(-24deg) translate3d(-1.2%, -0.8%, 0) scale(1); opacity: 0.85; }
+      100% { transform: rotate(-24deg) translate3d(1.2%, 0.8%, 0) scale(1.03); opacity: 1; }
+    }
+
+    /* =========================================================
+       INTRO HEARTBEAT EKG LINE OVERLAY (60FPS GPU-SMOOTH CANVAS)
+       ========================================================= */
+    .ekg-intro {
+      position: fixed;
+      inset: 0;
+      z-index: 4;
+      pointer-events: none;
+      will-change: opacity, transform;
+    }
+
+    #ekgCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    #heartCanvas {
+      position: relative;
+      z-index: 1;
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+
+    #heartCanvas:active {
+      cursor: grabbing;
+    }
+
+    .hint {
+      position: fixed;
+      z-index: 2;
+      bottom: 16px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(92vw, 440px);
+      color: rgba(214, 240, 255, 0.82);
+      text-shadow: 0 1px 10px rgba(3, 12, 30, 0.8);
+      font-size: 13px;
+      line-height: 1.4;
+      letter-spacing: 0.25px;
+      pointer-events: none;
+      text-align: center;
+      opacity: 0;
+      transition: opacity 0.7s ease;
+    }
+
+    @media (max-width: 640px) {
+      .hint {
+        bottom: 14px;
+        font-size: 11px;
+        padding: 0 12px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <canvas id="heartCanvas"></canvas>
+
+  <!-- Đường nhịp tim EKG hình trái tim vẽ mượt 60fps trên Canvas trước khi hiện khối trái tim 3D -->
+  <div class="ekg-intro" id="ekgIntro" aria-hidden="true">
+    <canvas id="ekgCanvas"></canvas>
+  </div>
+
+  <div class="hint" id="hint">Kéo để xoay 360° • Cuộn chuột hoặc chụm 2 ngón để thu phóng</div>
+
+  <script>
+    (function () {
+      const canvas = document.getElementById("heartCanvas");
+      const hint = document.getElementById("hint");
+      const ekgIntro = document.getElementById("ekgIntro");
+      const ekgCanvas = document.getElementById("ekgCanvas");
+      const ekgCtx = ekgCanvas ? ekgCanvas.getContext("2d") : null;
+
+      // =========================================================
+      // 1. SCENE, CAMERA, RENDERER
+      // =========================================================
+      const scene = new THREE.Scene();
+      scene.background = null;
+
+      const camera = new THREE.PerspectiveCamera(
+        42,
+        window.innerWidth / Math.max(window.innerHeight, 1),
+        0.1,
+        1000
+      );
+
+      function computeResponsiveZoom() {
+        const aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+        const tanHalfV = Math.tan((camera.fov * Math.PI) / 360);
+        // Heart solid half-width ~13.9, outer halo ~17.4 -> 19.6 keeps balanced ~14% left/right margin on mobile
+        const zForWidth = 19.6 / Math.max(tanHalfV * aspect, 0.08);
+        const zForHeight = 20.5 / tanHalfV;
+        return Math.max(56, zForWidth, zForHeight);
+      }
+
+      let defaultZoom = computeResponsiveZoom();
+      camera.position.set(0, 0, defaultZoom);
+
+      const renderer = new THREE.WebGLRenderer({
+        canvas,
+        alpha: true,
+        antialias: true,
+        powerPreference: "high-performance"
+      });
+      renderer.setClearColor(0x000000, 0);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+      renderer.setSize(window.innerWidth, window.innerHeight);
+
+      // =========================================================
+      // 2. TEXTURE HẠT TRÒN MỀM PHÁT SÁNG GIỐNG TRONG ẢNH MẪU
+      // =========================================================
+      function createGlowDotTexture() {
+        const size = 64;
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext("2d");
+
+        const grad = ctx.createRadialGradient(
+          size / 2, size / 2, 0,
+          size / 2, size / 2, size / 2
+        );
+        grad.addColorStop(0.0, "rgba(255, 255, 255, 1)");
+        grad.addColorStop(0.35, "rgba(255, 240, 250, 0.95)");
+        grad.addColorStop(0.68, "rgba(255, 180, 225, 0.42)");
+        grad.addColorStop(1.0, "rgba(255, 150, 210, 0)");
+
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      // =========================================================
+      // 3. PHƯƠNG TRÌNH BỀ MẶT KHỐI TRÁI TIM 3D (TAUBIN HEART SURFACE)
+      //    (x^2 + 9/4 z^2 + y^2 - 1)^3 - x^2 y^3 - 9/80 z^2 y^3 = 0
+      //    Tạo khối 3D bầu bĩnh tự nhiên: vùng giữa thưa, mép cong tự dày sáng
+      // =========================================================
+      function heartSurfaceF(x, y, z) {
+        const a = x * x + 2.25 * z * z + y * y - 1;
+        const y3 = y * y * y;
+        return a * a * a - x * x * y3 - 0.1125 * z * z * y3;
+      }
+
+      function samplePointOnHeartSurface() {
+        // Chọn hướng tia ngẫu nhiên trên mặt cầu đơn vị
+        const u = Math.random() * 2 - 1;
+        const theta = Math.random() * Math.PI * 2;
+        const s = Math.sqrt(1 - u * u);
+        const dx = s * Math.cos(theta);
+        const dy = u;
+        const dz = s * Math.sin(theta);
+
+        // Tâm xuất phát nằm bên trong lòng khối trái tim
+        const cy = 0.12;
+        let lo = 0.0;
+        let hi = 1.65;
+
+        // Chia đôi tìm giao điểm chính xác trên bề mặt vỏ 3D
+        for (let iter = 0; iter < 15; iter++) {
+          const mid = (lo + hi) * 0.5;
+          const px = dx * mid;
+          const py = cy + dy * mid;
+          const pz = dz * mid;
+          if (heartSurfaceF(px, py, pz) < 0) {
+            lo = mid;
+          } else {
+            hi = mid;
+          }
+        }
+
+        const r = (lo + hi) * 0.5;
+        return {
+          x: dx * r,
+          y: cy + dy * r,
+          z: dz * r
+        };
+      }
+
+      const TOTAL_PARTICLES = 18000;
+      const positions = new Float32Array(TOTAL_PARTICLES * 3);
+      const basePositions = new Float32Array(TOTAL_PARTICLES * 3);
+      const colors = new Float32Array(TOTAL_PARTICLES * 3);
+      const scatterFactors = new Float32Array(TOTAL_PARTICLES);
+      const phases = new Float32Array(TOTAL_PARTICLES);
+
+      // Bảng màu hồng cánh sen - hồng phấn - tím hồng giống ảnh mẫu
+      const palette = [
+        new THREE.Color(0xc92a82), // Tím hồng đậm
+        new THREE.Color(0xe8439c), // Hồng cánh sen
+        new THREE.Color(0xff66b8), // Hồng tươi
+        new THREE.Color(0xff94cf), // Hồng phấn sáng
+        new THREE.Color(0xffc7e8)  // Hồng trắng nhẹ
+      ];
+
+      const SCALE = 12.2;
+
+      for (let i = 0; i < TOTAL_PARTICLES; i++) {
+        const i3 = i * 3;
+        let p = samplePointOnHeartSurface();
+
+        const rType = Math.random();
+        let x, y, z, scatter;
+
+        if (rType < 0.48) {
+          // Lớp 1: Hạt phủ bề mặt vỏ khối trái tim 3D, thưa nhẹ ở vùng tâm để tạo chiều sâu như ảnh mẫu
+          let tries = 0;
+          while (Math.abs(p.z) > 0.36 && Math.random() < 0.68 && tries < 6) {
+            p = samplePointOnHeartSurface();
+            tries++;
+          }
+          const jitter = 0.026;
+          x = (p.x + (Math.random() - 0.5) * jitter) * SCALE;
+          y = (p.y + (Math.random() - 0.5) * jitter) * SCALE;
+          z = (p.z + (Math.random() - 0.5) * jitter) * SCALE;
+          scatter = 0.16 + Math.random() * 0.2;
+        } else {
+          // Lớp 2: Vòng hạt tán xạ dày dặn bao quanh khối trái tim giống ảnh mẫu
+          let tries = 0;
+          while (Math.abs(p.z) > 0.38 && Math.random() < 0.72 && tries < 6) {
+            p = samplePointOnHeartSurface();
+            tries++;
+          }
+          const expand = 1.005 + Math.pow(Math.random(), 1.35) * 0.175;
+          x = p.x * SCALE * expand + (Math.random() - 0.5) * 0.28;
+          y = p.y * SCALE * expand + (Math.random() - 0.5) * 0.28;
+          z = p.z * SCALE * expand + (Math.random() - 0.5) * 0.28;
+          scatter = 0.4 + Math.random() * 0.55;
+        }
+
+        // Dịch nhẹ để trái tim cân đối giữa khung hình
+        y -= 1.2;
+
+        basePositions[i3] = x;
+        basePositions[i3 + 1] = y;
+        basePositions[i3 + 2] = z;
+
+        positions[i3] = x;
+        positions[i3 + 1] = y;
+        positions[i3 + 2] = z;
+
+        scatterFactors[i] = scatter;
+        phases[i] = Math.random() * Math.PI * 2;
+
+        const c =
+          rType < 0.56
+            ? palette[Math.floor(Math.random() * 4) + 1]
+            : palette[Math.floor(Math.random() * 4)];
+        const brightness = 0.78 + Math.random() * 0.25;
+        colors[i3] = Math.min(1, c.r * brightness);
+        colors[i3 + 1] = Math.min(1, c.g * brightness);
+        colors[i3 + 2] = Math.min(1, c.b * brightness);
+      }
+
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute("position", new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+
+      function getParticleSize(zoomDist) {
+        return 0.72 * Math.pow(Math.max(1, zoomDist / 56), 0.34);
+      }
+
+      const material = new THREE.PointsMaterial({
+        size: getParticleSize(defaultZoom),
+        map: createGlowDotTexture(),
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+
+      const heartGroup = new THREE.Group();
+      const heartPoints = new THREE.Points(geometry, material);
+      heartGroup.add(heartPoints);
+      // Ẩn khối trái tim 3D lúc mở màn để vẽ xong đường line nhịp tim trước
+      heartGroup.visible = false;
+      heartGroup.scale.setScalar(0.18);
+      material.opacity = 0;
+      scene.add(heartGroup);
+
+      // =========================================================
+      // 3A. DỰNG ĐƯỜNG CONG NHỊP TIM EKG MƯỢT MÀ (BO GÓC MỀM + LẤY MẪU ĐỀU ĐỘ DÀI CUNG)
+      //     Không dùng SVG filter blur nặng CPU -> đạt 60fps mượt mà trên mọi thiết bị
+      // =========================================================
+      const EKG_LOGICAL_W = 960;
+      const EKG_LOGICAL_H = 360;
+      const EKG_SAMPLE_COUNT = 1600;
+      const ekgX = new Float32Array(EKG_SAMPLE_COUNT);
+      const ekgY = new Float32Array(EKG_SAMPLE_COUNT);
+      const ekgSparks = [];
+
+      function buildSmoothEkgPath() {
+        const rawPts = [];
+        const pushPt = (x, y) => {
+          const n = rawPts.length;
+          if (n > 0 && Math.hypot(rawPts[n - 1][0] - x, rawPts[n - 1][1] - y) < 0.05) return;
+          rawPts.push([x, y]);
+        };
+        const sampleLine = (x0, y0, x1, y1, steps) => {
+          for (let i = 1; i <= steps; i++) {
+            const t = i / steps;
+            pushPt(x0 + (x1 - x0) * t, y0 + (y1 - y0) * t);
+          }
+        };
+        const sampleQuad = (x0, y0, cx, cy, x1, y1, steps) => {
+          for (let i = 1; i <= steps; i++) {
+            const t = i / steps;
+            const mt = 1 - t;
+            pushPt(
+              mt * mt * x0 + 2 * mt * t * cx + t * t * x1,
+              mt * mt * y0 + 2 * mt * t * cy + t * t * y1
+            );
+          }
+        };
+        const sampleCubic = (x0, y0, c1x, c1y, c2x, c2y, x1, y1, steps) => {
+          for (let i = 1; i <= steps; i++) {
+            const t = i / steps;
+            const mt = 1 - t;
+            pushPt(
+              mt * mt * mt * x0 + 3 * mt * mt * t * c1x + 3 * mt * t * t * c2x + t * t * t * x1,
+              mt * mt * mt * y0 + 3 * mt * mt * t * c1y + 3 * mt * t * t * c2y + t * t * t * y1
+            );
+          }
+        };
+
+        // Bo tròn mềm tất cả các đỉnh nhịp tim để nét vẽ trôi chảy, không bị gãy cứng
+        function addRoundedPolyline(vertices, filletRadii) {
+          let curX = vertices[0][0];
+          let curY = vertices[0][1];
+          pushPt(curX, curY);
+
+          for (let i = 1; i < vertices.length - 1; i++) {
+            const prev = vertices[i - 1];
+            const curr = vertices[i];
+            const next = vertices[i + 1];
+            const v1x = curr[0] - prev[0], v1y = curr[1] - prev[1];
+            const v2x = next[0] - curr[0], v2y = next[1] - curr[1];
+            const len1 = Math.hypot(v1x, v1y) || 1;
+            const len2 = Math.hypot(v2x, v2y) || 1;
+            const r = Math.min(filletRadii[i] || 7, len1 * 0.42, len2 * 0.42);
+
+            const inX = curr[0] - (v1x / len1) * r;
+            const inY = curr[1] - (v1y / len1) * r;
+            const outX = curr[0] + (v2x / len2) * r;
+            const outY = curr[1] + (v2y / len2) * r;
+
+            const segLen = Math.hypot(inX - curX, inY - curY);
+            sampleLine(curX, curY, inX, inY, Math.max(4, Math.ceil(segLen / 4)));
+            sampleQuad(inX, inY, curr[0], curr[1], outX, outY, 12);
+            curX = outX;
+            curY = outY;
+          }
+
+          const last = vertices[vertices.length - 1];
+          const tailLen = Math.hypot(last[0] - curX, last[1] - curY);
+          sampleLine(curX, curY, last[0], last[1], Math.max(4, Math.ceil(tailLen / 4)));
+        }
+
+        // 1) Nhánh nhịp tim trái (có bo mềm từng đỉnh P-Q-R-S và khúc vào chân trái tim)
+        addRoundedPolyline(
+          [
+            [20, 200],
+            [246, 200],
+            [260, 158],
+            [288, 318],
+            [314, 68],
+            [332, 232],
+            [348, 200],
+            [434, 200]
+          ],
+          [0, 10, 7, 8, 8, 7, 10, 0]
+        );
+
+        // 2) Vòng trái tim mềm mại ở chính giữa
+        sampleCubic(434, 200, 392, 172, 362, 138, 366, 104, 64);
+        sampleCubic(366, 104, 370, 64, 434, 46, 480, 96, 68);
+        sampleCubic(480, 96, 526, 46, 590, 64, 594, 104, 68);
+        sampleCubic(594, 104, 598, 138, 568, 172, 526, 200, 64);
+
+        // 3) Nhánh nhịp tim phải (đối xứng mượt mà ra mép phải)
+        addRoundedPolyline(
+          [
+            [526, 200],
+            [612, 200],
+            [626, 158],
+            [654, 318],
+            [680, 68],
+            [698, 232],
+            [714, 200],
+            [940, 200]
+          ],
+          [0, 10, 7, 8, 8, 7, 10, 0]
+        );
+
+        // Tính độ dài tích lũy để lấy mẫu đều 100% theo cung (chống giật tốc độ ở các khúc cua)
+        const cumLen = new Float32Array(rawPts.length);
+        let total = 0;
+        for (let i = 1; i < rawPts.length; i++) {
+          total += Math.hypot(rawPts[i][0] - rawPts[i - 1][0], rawPts[i][1] - rawPts[i - 1][1]);
+          cumLen[i] = total;
+        }
+
+        let j = 0;
+        for (let i = 0; i < EKG_SAMPLE_COUNT; i++) {
+          const target = (i / (EKG_SAMPLE_COUNT - 1)) * total;
+          while (j < cumLen.length - 2 && cumLen[j + 1] < target) j++;
+          const span = Math.max(1e-6, cumLen[j + 1] - cumLen[j]);
+          const frac = (target - cumLen[j]) / span;
+          ekgX[i] = rawPts[j][0] + (rawPts[j + 1][0] - rawPts[j][0]) * frac;
+          ekgY[i] = rawPts[j][1] + (rawPts[j + 1][1] - rawPts[j][1]) * frac;
+        }
+      }
+
+      buildSmoothEkgPath();
+
+      let ekgDpr = 1;
+      let ekgW = window.innerWidth;
+      let ekgH = window.innerHeight;
+      let ekgLineGrad = null;
+
+      function resizeEkgCanvas() {
+        if (!ekgCanvas || !ekgCtx) return;
+        ekgDpr = Math.min(window.devicePixelRatio || 1, 2);
+        ekgW = window.innerWidth;
+        ekgH = window.innerHeight;
+        ekgCanvas.width = Math.round(ekgW * ekgDpr);
+        ekgCanvas.height = Math.round(ekgH * ekgDpr);
+        ekgLineGrad = ekgCtx.createLinearGradient(20, 200, 940, 200);
+        ekgLineGrad.addColorStop(0.0, "#e8439c");
+        ekgLineGrad.addColorStop(0.32, "#ff66b8");
+        ekgLineGrad.addColorStop(0.5, "#ff94cf");
+        ekgLineGrad.addColorStop(0.68, "#ff66b8");
+        ekgLineGrad.addColorStop(1.0, "#e8439c");
+      }
+
+      resizeEkgCanvas();
+
+      function drawSmoothEkgFrame(progress, alpha, scale, dt, showHead) {
+        if (!ekgCtx || !ekgCanvas) return;
+        ekgCtx.setTransform(ekgDpr, 0, 0, ekgDpr, 0, 0);
+        ekgCtx.clearRect(0, 0, ekgW, ekgH);
+        if (alpha <= 0.002 || progress <= 0.0005) return;
+
+        const isMob = ekgW <= 640;
+        const targetW = Math.min(ekgW * (isMob ? 0.94 : 0.92), 760, ekgH * 0.72 * (EKG_LOGICAL_W / EKG_LOGICAL_H));
+        const sc = (targetW / EKG_LOGICAL_W) * scale;
+        const ox = ekgW * 0.5 - EKG_LOGICAL_W * 0.5 * sc;
+        const oy = ekgH * 0.5 - EKG_LOGICAL_H * 0.5 * sc;
+
+        ekgCtx.save();
+        ekgCtx.globalAlpha = alpha;
+        ekgCtx.translate(ox, oy);
+        ekgCtx.scale(sc, sc);
+        ekgCtx.lineCap = "round";
+        ekgCtx.lineJoin = "round";
+
+        const fIdx = Math.max(0, Math.min(EKG_SAMPLE_COUNT - 1, progress * (EKG_SAMPLE_COUNT - 1)));
+        const lastIdx = Math.floor(fIdx);
+        const frac = fIdx - lastIdx;
+        const nextIdx = Math.min(EKG_SAMPLE_COUNT - 1, lastIdx + 1);
+        const tipX = ekgX[lastIdx] + (ekgX[nextIdx] - ekgX[lastIdx]) * frac;
+        const tipY = ekgY[lastIdx] + (ekgY[nextIdx] - ekgY[lastIdx]) * frac;
+
+        const buildStrokeSubpath = () => {
+          ekgCtx.beginPath();
+          ekgCtx.moveTo(ekgX[0], ekgY[0]);
+          for (let i = 1; i <= lastIdx; i++) {
+            ekgCtx.lineTo(ekgX[i], ekgY[i]);
+          }
+          ekgCtx.lineTo(tipX, tipY);
+        };
+
+        // 3 lớp ánh sáng cộng hưởng mượt GPU (thay thế hoàn toàn SVG feGaussianBlur gây khựng)
+        ekgCtx.save();
+        ekgCtx.globalCompositeOperation = "lighter";
+        buildStrokeSubpath();
+        ekgCtx.strokeStyle = "rgba(232, 67, 156, 0.17)";
+        ekgCtx.lineWidth = 13.5;
+        ekgCtx.stroke();
+
+        ekgCtx.strokeStyle = "rgba(255, 102, 184, 0.34)";
+        ekgCtx.lineWidth = 7.4;
+        ekgCtx.stroke();
+        ekgCtx.restore();
+
+        // Nét chính sắc nét màu hồng trái tim (độ dày mảnh 1/2 = 3.7)
+        buildStrokeSubpath();
+        ekgCtx.strokeStyle = ekgLineGrad || "#ff66b8";
+        ekgCtx.lineWidth = 3.7;
+        ekgCtx.stroke();
+
+        // Đuôi ánh sáng mượt đuổi ngay sau đầu bút vẽ + hạt bụi sao nhỏ li ti
+        if (showHead) {
+          const tailSpan = 56;
+          const tailStart = Math.max(0, lastIdx - tailSpan);
+          if (lastIdx > tailStart) {
+            ekgCtx.save();
+            ekgCtx.globalCompositeOperation = "lighter";
+            ekgCtx.beginPath();
+            ekgCtx.moveTo(ekgX[tailStart], ekgY[tailStart]);
+            for (let i = tailStart + 1; i <= lastIdx; i++) {
+              ekgCtx.lineTo(ekgX[i], ekgY[i]);
+            }
+            ekgCtx.lineTo(tipX, tipY);
+            const tGrad = ekgCtx.createLinearGradient(ekgX[tailStart], ekgY[tailStart], tipX, tipY);
+            tGrad.addColorStop(0, "rgba(255, 180, 226, 0)");
+            tGrad.addColorStop(0.65, "rgba(255, 208, 236, 0.55)");
+            tGrad.addColorStop(1, "rgba(255, 255, 255, 0.92)");
+            ekgCtx.strokeStyle = tGrad;
+            ekgCtx.lineWidth = 4.4;
+            ekgCtx.stroke();
+            ekgCtx.restore();
+          }
+
+          // Sinh hạt sao siêu mịn rơi nhẹ từ đầu nét vẽ tạo cảm giác uyển chuyển
+          if (progress > 0.01 && progress < 0.985 && Math.random() < 0.55 && ekgSparks.length < 36) {
+            ekgSparks.push({
+              x: tipX + (Math.random() - 0.5) * 4,
+              y: tipY + (Math.random() - 0.5) * 4,
+              vx: (Math.random() - 0.5) * 20,
+              vy: (Math.random() - 0.5) * 20 - 6,
+              r: 1.0 + Math.random() * 1.6,
+              life: 1.0
+            });
+          }
+
+          // Hạt sáng dẫn đầu (mềm dịu, fade vào/ra ở 2 đầu)
+          const headAlpha = progress < 0.03 ? progress / 0.03 : (progress > 0.95 ? (1 - progress) / 0.05 : 1);
+          if (headAlpha > 0.01) {
+            ekgCtx.save();
+            ekgCtx.globalCompositeOperation = "lighter";
+            const aura = ekgCtx.createRadialGradient(tipX, tipY, 0.5, tipX, tipY, 16);
+            aura.addColorStop(0, `rgba(255, 255, 255, ${(headAlpha * 0.96).toFixed(3)})`);
+            aura.addColorStop(0.38, `rgba(255, 199, 232, ${(headAlpha * 0.72).toFixed(3)})`);
+            aura.addColorStop(1, "rgba(255, 102, 184, 0)");
+            ekgCtx.fillStyle = aura;
+            ekgCtx.beginPath();
+            ekgCtx.arc(tipX, tipY, 16, 0, Math.PI * 2);
+            ekgCtx.fill();
+
+            ekgCtx.fillStyle = `rgba(255, 255, 255, ${headAlpha.toFixed(3)})`;
+            ekgCtx.beginPath();
+            ekgCtx.arc(tipX, tipY, 3.1, 0, Math.PI * 2);
+            ekgCtx.fill();
+            ekgCtx.restore();
+          }
+        }
+
+        // Cập nhật & vẽ các hạt bụi hồng li ti tản nhẹ quanh nét vẽ
+        if (ekgSparks.length > 0) {
+          ekgCtx.save();
+          ekgCtx.globalCompositeOperation = "lighter";
+          for (let i = ekgSparks.length - 1; i >= 0; i--) {
+            const sp = ekgSparks[i];
+            sp.x += sp.vx * dt;
+            sp.y += sp.vy * dt;
+            sp.life -= dt * 1.65;
+            if (sp.life <= 0) {
+              ekgSparks.splice(i, 1);
+              continue;
+            }
+            ekgCtx.fillStyle = `rgba(255, 196, 232, ${(sp.life * 0.78).toFixed(3)})`;
+            ekgCtx.beginPath();
+            ekgCtx.arc(sp.x, sp.y, sp.r * sp.life, 0, Math.PI * 2);
+            ekgCtx.fill();
+          }
+          ekgCtx.restore();
+        }
+
+        ekgCtx.restore();
+      }
+
+      // Biên dịch sẵn shader WebGL cho khối Trái Tim 3D ngay lúc nạp để khi bung tim KHÔNG bị khựng khung hình
+      heartGroup.visible = true;
+      renderer.compile(scene, camera);
+      heartGroup.visible = false;
+
+      // =========================================================
+      // 3B. NỀN VŨ TRỤ NGÂN HÀ THUẦN VÌ SAO (KHÔNG HÀNH TINH / KHÔNG BÓNG MỜ)
+      //     Tạo chiều sâu vũ trụ tĩnh lặng để tôn khối Trái Tim 3D rực sáng
+      // =========================================================
+      function createCrispStarTexture() {
+        const size = 64;
+        const c = document.createElement("canvas");
+        c.width = size;
+        c.height = size;
+        const ctx = c.getContext("2d");
+        const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
+        grad.addColorStop(0.0, "rgba(255, 255, 255, 1)");
+        grad.addColorStop(0.28, "rgba(248, 252, 255, 0.96)");
+        grad.addColorStop(0.55, "rgba(196, 232, 255, 0.42)");
+        grad.addColorStop(1.0, "rgba(186, 224, 255, 0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, size, size);
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      const crispStarTex = createCrispStarTexture();
+      const bgGroup = new THREE.Group();
+      scene.add(bgGroup);
+
+      // 1) Bầu trời sâu: 2.600 vì sao li ti sáng rõ phủ đều không gian 3D
+      const DEEP_STAR_COUNT = 2600;
+      const deepPos = new Float32Array(DEEP_STAR_COUNT * 3);
+      const deepCol = new Float32Array(DEEP_STAR_COUNT * 3);
+      const cosmicPalette = [
+        new THREE.Color(0xffffff),
+        new THREE.Color(0xf0f7ff),
+        new THREE.Color(0xdbeafe),
+        new THREE.Color(0xbae6fd),
+        new THREE.Color(0xfef9c3)
+      ];
+      for (let i = 0; i < DEEP_STAR_COUNT; i++) {
+        const i3 = i * 3;
+        const rad = 76 + Math.random() * 190;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        deepPos[i3] = rad * Math.sin(phi) * Math.cos(theta);
+        deepPos[i3 + 1] = rad * Math.cos(phi);
+        deepPos[i3 + 2] = -26 - Math.abs(rad * Math.sin(phi) * Math.sin(theta));
+        const sc = cosmicPalette[i % cosmicPalette.length];
+        const br = 0.62 + Math.random() * 0.38;
+        deepCol[i3] = Math.min(1, sc.r * br);
+        deepCol[i3 + 1] = Math.min(1, sc.g * br);
+        deepCol[i3 + 2] = Math.min(1, sc.b * br);
+      }
+      const deepStarGeo = new THREE.BufferGeometry();
+      deepStarGeo.setAttribute("position", new THREE.BufferAttribute(deepPos, 3));
+      deepStarGeo.setAttribute("color", new THREE.BufferAttribute(deepCol, 3));
+      const deepStarMat = new THREE.PointsMaterial({
+        size: 1.32,
+        map: crispStarTex,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.92,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const deepStarField = new THREE.Points(deepStarGeo, deepStarMat);
+      bgGroup.add(deepStarField);
+
+      // 2) Dải Ngân Hà chéo: 1.900 sao bụi sáng mịn tập trung dày dọc trục thiên hà
+      const MILKY_COUNT = 1900;
+      const milkyPos = new Float32Array(MILKY_COUNT * 3);
+      const milkyCol = new Float32Array(MILKY_COUNT * 3);
+      const tiltAngle = 0.42; // Nghiêng nhẹ ~24° khớp dải bụi ngân hà nền
+      const cosT = Math.cos(tiltAngle), sinT = Math.sin(tiltAngle);
+      for (let i = 0; i < MILKY_COUNT; i++) {
+        const i3 = i * 3;
+        // Phân bố chuẩn Gauss nhẹ dọc dải ngân hà để dày ở trục giữa, thưa dần ra mép
+        const spread = ((Math.random() + Math.random() + Math.random()) / 3 - 0.5) * 2;
+        const along = (Math.random() - 0.5) * 290;
+        const across = spread * 58;
+        const depthZ = -60 - Math.random() * 140;
+        milkyPos[i3] = along * cosT - across * sinT;
+        milkyPos[i3 + 1] = along * sinT + across * cosT;
+        milkyPos[i3 + 2] = depthZ;
+        const mc = i % 6 === 0
+          ? new THREE.Color(0xfef9c3)
+          : (i % 3 === 0 ? new THREE.Color(0xbae6fd) : new THREE.Color(0xffffff));
+        const br = (0.58 + Math.random() * 0.42) * (1 - Math.abs(spread) * 0.34);
+        milkyCol[i3] = Math.min(1, mc.r * br);
+        milkyCol[i3 + 1] = Math.min(1, mc.g * br);
+        milkyCol[i3 + 2] = Math.min(1, mc.b * br);
+      }
+      const milkyGeo = new THREE.BufferGeometry();
+      milkyGeo.setAttribute("position", new THREE.BufferAttribute(milkyPos, 3));
+      milkyGeo.setAttribute("color", new THREE.BufferAttribute(milkyCol, 3));
+      const milkyMat = new THREE.PointsMaterial({
+        size: 1.46,
+        map: crispStarTex,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.9,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const milkyWayField = new THREE.Points(milkyGeo, milkyMat);
+      bgGroup.add(milkyWayField);
+
+      // 3) 260 vì sao sáng điểm xuyết lấp lánh (giữ xa ống kính để luôn sắc nét, không hóa bóng tròn lớn)
+      const BRIGHT_STAR_COUNT = 260;
+      const brightPos = new Float32Array(BRIGHT_STAR_COUNT * 3);
+      const brightCol = new Float32Array(BRIGHT_STAR_COUNT * 3);
+      for (let i = 0; i < BRIGHT_STAR_COUNT; i++) {
+        const i3 = i * 3;
+        const rad = 74 + Math.random() * 130;
+        const theta = Math.random() * Math.PI * 2;
+        const phi = Math.acos(2 * Math.random() - 1);
+        brightPos[i3] = rad * Math.sin(phi) * Math.cos(theta);
+        brightPos[i3 + 1] = rad * Math.cos(phi);
+        brightPos[i3 + 2] = -36 - Math.abs(rad * Math.sin(phi) * Math.sin(theta));
+        const bc = cosmicPalette[i % cosmicPalette.length];
+        brightCol[i3] = bc.r;
+        brightCol[i3 + 1] = bc.g;
+        brightCol[i3 + 2] = bc.b;
+      }
+      const brightGeo = new THREE.BufferGeometry();
+      brightGeo.setAttribute("position", new THREE.BufferAttribute(brightPos, 3));
+      brightGeo.setAttribute("color", new THREE.BufferAttribute(brightCol, 3));
+      const brightStarMat = new THREE.PointsMaterial({
+        size: 2.1,
+        map: crispStarTex,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.96,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending
+      });
+      const brightStarField = new THREE.Points(brightGeo, brightStarMat);
+      bgGroup.add(brightStarField);
+
+      // =========================================================
+      // 4. XOAY 360° & ZOOM BẰNG CHUỘT / CẢM ỨNG (KHÔNG TỰ XOAY)
+      // =========================================================
+      let isDragging = false;
+      let prevX = 0;
+      let prevY = 0;
+      let targetRotX = 0;
+      let targetRotY = 0;
+      let velX = 0;
+      let velY = 0;
+      let targetZoom = defaultZoom;
+      let interacted = false;
+      const activePointers = new Map();
+      let lastPinchDist = 0;
+
+      function clampZoom(z) {
+        const minZ = Math.max(16, defaultZoom * 0.45);
+        const maxZ = Math.max(95, defaultZoom * 1.65);
+        return Math.max(minZ, Math.min(maxZ, z));
+      }
+
+      function markInteracted() {
+        if (!interacted) {
+          interacted = true;
+          setTimeout(() => {
+            hint.style.opacity = "0";
+          }, 1800);
+        }
+      }
+
+      canvas.addEventListener("pointerdown", (e) => {
+        if (!heartGroup.visible) return;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        if (activePointers.size === 1) {
+          isDragging = true;
+          prevX = e.clientX;
+          prevY = e.clientY;
+          velX = 0;
+          velY = 0;
+        } else if (activePointers.size === 2) {
+          isDragging = false;
+          const pts = Array.from(activePointers.values());
+          lastPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+        }
+        markInteracted();
+      });
+
+      window.addEventListener("pointermove", (e) => {
+        if (activePointers.has(e.pointerId)) {
+          activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+        }
+        if (activePointers.size === 2) {
+          const pts = Array.from(activePointers.values());
+          const dist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+          if (lastPinchDist > 0 && dist > 0) {
+            targetZoom = clampZoom(targetZoom * (lastPinchDist / dist));
+          }
+          lastPinchDist = dist;
+          return;
+        }
+        if (!isDragging) return;
+        const dx = e.clientX - prevX;
+        const dy = e.clientY - prevY;
+        prevX = e.clientX;
+        prevY = e.clientY;
+
+        velY = dx * 0.0065;
+        velX = dy * 0.0065;
+        targetRotY += velY;
+        targetRotX += velX;
+      });
+
+      function releasePointer(e) {
+        activePointers.delete(e.pointerId);
+        if (activePointers.size < 2) lastPinchDist = 0;
+        if (activePointers.size === 0) isDragging = false;
+      }
+
+      window.addEventListener("pointerup", releasePointer);
+      window.addEventListener("pointercancel", releasePointer);
+
+      canvas.addEventListener(
+        "wheel",
+        (e) => {
+          e.preventDefault();
+          if (!heartGroup.visible) return;
+          targetZoom = clampZoom(targetZoom + e.deltaY * 0.035);
+          markInteracted();
+        },
+        { passive: false }
+      );
+
+      window.addEventListener("resize", () => {
+        const prevDefault = defaultZoom;
+        camera.aspect = window.innerWidth / Math.max(window.innerHeight, 1);
+        camera.updateProjectionMatrix();
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+
+        defaultZoom = computeResponsiveZoom();
+        const ratio = defaultZoom / Math.max(prevDefault, 1);
+        targetZoom = clampZoom(targetZoom * ratio);
+        camera.position.z = clampZoom(camera.position.z * ratio);
+        material.size = getParticleSize(defaultZoom);
+        resizeEkgCanvas();
+      });
+
+      // =========================================================
+      // 5. ANIMATION: VẼ ĐƯỜNG NHỊP TIM SIÊU MƯỢT -> NỞ RA TRÁI TIM 3D & NHỊP ĐẬP
+      // =========================================================
+      const EKG_DRAW_DUR = 6.35;     // Tốc độ vẽ chậm rãi, uyển chuyển (~1/3 tốc độ ban đầu)
+      const EKG_HOLD_DUR = 0.50;     // Nhịp thở sáng nhẹ khoe trọn đường line
+      const HEART_REVEAL_DUR = 0.95; // Chuyển tiếp mượt sang khối trái tim 3D
+      let heartRevealed = false;
+      let hintShown = false;
+      let prevFrameMs = 0;
+      let warmupFrames = 0;
+      let introElapsed = 0;
+      let totalElapsed = 0;
+
+      // Chu kỳ đập tim chính xác 1.5 giây
+      function heartbeatCurve(time) {
+        const cycle = time % 1.5;
+        const beat1 = Math.exp(-Math.pow((cycle - 0.24) / 0.09, 2));
+        const beat2 = 0.6 * Math.exp(-Math.pow((cycle - 0.48) / 0.11, 2));
+        return beat1 + beat2;
+      }
+
+      function animate(nowMs) {
+        requestAnimationFrame(animate);
+        const rawDt = prevFrameMs ? (nowMs - prevFrameMs) * 0.001 : 0.016;
+        prevFrameMs = nowMs;
+        // Giới hạn bước thời gian tối đa 1/30s để chống giật/nhảy cóc khi iframe vừa mở
+        const dt = Math.max(0.001, Math.min(rawDt, 1 / 30));
+        totalElapsed += dt;
+
+        // Bỏ qua 2 frame khởi động đầu để trình duyệt ổn định nhịp 60fps rồi mới bắt đầu vẽ line
+        if (warmupFrames < 2) {
+          warmupFrames++;
+          renderer.render(scene, camera);
+          return;
+        }
+
+        introElapsed += dt;
+
+        // Giai đoạn 1: Vẽ đường nhịp tim EKG mượt trên Canvas + hạt sao mềm
+        if (ekgIntro && !heartRevealed) {
+          if (introElapsed <= EKG_DRAW_DUR) {
+            const raw = Math.max(0, Math.min(1, introElapsed / EKG_DRAW_DUR));
+            // Đường cong tăng/giảm tốc liên tục C2 (sine) hòa cùng tốc độ đều để nét chạy êm ru
+            const sineEase = 0.5 - 0.5 * Math.cos(raw * Math.PI);
+            const eased = raw * 0.68 + sineEase * 0.32;
+            drawSmoothEkgFrame(eased, 1, 1, dt, true);
+          } else if (introElapsed <= EKG_DRAW_DUR + EKG_HOLD_DUR) {
+            const hp = (introElapsed - EKG_DRAW_DUR) / EKG_HOLD_DUR;
+            const pulse = 1 + Math.sin(hp * Math.PI) * 0.028;
+            drawSmoothEkgFrame(1, 1, pulse, dt, false);
+          } else {
+            const m = Math.min(1, (introElapsed - EKG_DRAW_DUR - EKG_HOLD_DUR) / HEART_REVEAL_DUR);
+            const easeOut = 1 - Math.pow(1 - m, 3);
+
+            // Đường line EKG mờ dần và nở nhẹ tan vào ánh sao
+            const lineFade = Math.max(0, 1 - m * 1.4);
+            drawSmoothEkgFrame(1, lineFade, 1 + m * 0.065, dt, false);
+
+            // Khối trái tim 3D bung nở mượt mà từ trung tâm
+            heartGroup.visible = true;
+            const scNow = 0.22 + 0.78 * easeOut;
+            heartGroup.scale.setScalar(scNow);
+            material.opacity = 0.92 * easeOut;
+            if (!isDragging && !interacted) {
+              heartGroup.rotation.y = (1 - easeOut) * -0.45;
+            }
+
+            if (m >= 1) {
+              heartRevealed = true;
+              heartGroup.scale.setScalar(1);
+              material.opacity = 0.92;
+              ekgIntro.style.display = "none";
+              if (!hintShown && !interacted) {
+                hintShown = true;
+                hint.style.opacity = "1";
+              }
+            }
+          }
+        }
+
+        if (heartGroup.visible) {
+          const heartTime = Math.max(0, introElapsed - (EKG_DRAW_DUR + EKG_HOLD_DUR));
+          const beat = heartbeatCurve(heartTime);
+
+          const posAttr = geometry.attributes.position;
+          const arr = posAttr.array;
+
+          for (let i = 0; i < TOTAL_PARTICLES; i++) {
+            const i3 = i * 3;
+            const bx = basePositions[i3];
+            const by = basePositions[i3 + 1];
+            const bz = basePositions[i3 + 2];
+            const sc = scatterFactors[i];
+            const ph = phases[i];
+
+            const pulseScale = 1 + beat * (0.03 + sc * 0.035);
+            const wobbleX = Math.sin(totalElapsed * 1.9 + ph) * 0.14 * sc;
+            const wobbleY = Math.cos(totalElapsed * 1.7 + ph * 1.3) * 0.14 * sc;
+            const wobbleZ = Math.sin(totalElapsed * 2.1 + ph * 0.7) * 0.16 * sc;
+
+            arr[i3] = bx * pulseScale + wobbleX;
+            arr[i3 + 1] = by * pulseScale + wobbleY;
+            arr[i3 + 2] = bz * pulseScale + wobbleZ;
+          }
+          posAttr.needsUpdate = true;
+
+          if (!isDragging) {
+            targetRotY += velY;
+            targetRotX += velX;
+            velX *= 0.92;
+            velY *= 0.92;
+          }
+
+          if (heartRevealed || interacted) {
+            heartGroup.rotation.y += (targetRotY - heartGroup.rotation.y) * 0.12;
+            heartGroup.rotation.x += (targetRotX - heartGroup.rotation.x) * 0.12;
+          }
+        }
+        camera.position.z += (targetZoom - camera.position.z) * 0.1;
+
+        // Nền ngân hà thuần vì sao xoay chậm tạo chiều sâu vũ trụ parallax
+        deepStarField.rotation.y = totalElapsed * 0.008 + heartGroup.rotation.y * 0.12;
+        deepStarField.rotation.x = heartGroup.rotation.x * 0.08;
+        milkyWayField.rotation.y = totalElapsed * 0.006 + heartGroup.rotation.y * 0.09;
+        milkyWayField.rotation.x = heartGroup.rotation.x * 0.06;
+        brightStarField.rotation.y = totalElapsed * 0.012 + heartGroup.rotation.y * 0.18;
+        brightStarField.rotation.x = heartGroup.rotation.x * 0.12;
+        brightStarMat.opacity = 0.85 + Math.sin(totalElapsed * 1.6) * 0.14;
+
+        renderer.render(scene, camera);
+      }
+
+      requestAnimationFrame(animate);
+    })();
+  </script>
+</body>
+</html>

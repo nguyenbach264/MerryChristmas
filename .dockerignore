@@ -1,0 +1,22 @@
+# Dependencies & build artifacts (rebuilt cleanly inside Docker)
+node_modules
+dist
+.parcel-cache
+
+# Local secrets & environment files (NEVER bake into image)
+.env
+.env.*
+!.env.example
+
+# Dev-only & repository metadata
+.git
+.gitignore
+.proxyrc.json
+README.md
+Dockerfile
+.dockerignore
+docker-compose*.yml
+db
+*.log
+.DS_Store
+Thumbs.db

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="vi">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Merry Christmas - Ngôi Làng Giáng Sinh</title>
+  <link rel="icon" type="image/x-icon" href="./favicon.ico" sizes="32x32" />
+  <link rel="stylesheet" href="style.css" />
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Pattaya&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400..700&family=Mountains+of+Christmas:wght@700&display=swap" rel="stylesheet">
+</head>
+
+<body>
+  <!-- Liên kết trang chọn tên (dùng cho Parcel bundle & redirect khi chưa chọn người nhận) -->
+  <a id="loginPageLink" href="./index2.html" hidden aria-hidden="true"></a>
+  <script>
+    (function () {
+      try {
+        var savedName = (localStorage.getItem('christmas_user_name') || '').trim();
+        if (!savedName) {
+          var loginLink = document.getElementById('loginPageLink');
+          var fallbackHref = (loginLink && loginLink.getAttribute('href')) || './index2.html';
+          var useCleanLogin = window.location.protocol !== 'file:' && window.location.pathname !== '/login';
+          window.location.replace(useCleanLogin ? '/login' : fallbackHref);
+        }
+      } catch (_) {}
+    })();
+  </script>
+
+  <canvas id="sceneCanvas"></canvas>
+
+  <div class="top-right-bar" id="topRightBar">
+    <button id="musicBtn" class="music-pill" aria-label="Bật hoặc tắt nhạc Giáng Sinh">
+      <span id="musicIcon">🎵</span>
+      <!-- <span id="musicText">Bật nhạc Noel</span> -->
+    </button>
+
+    <div class="user-menu-wrap" id="userMenuWrap">
+      <button id="userMenuBtn" type="button" class="user-pill" aria-haspopup="menu" aria-expanded="false" aria-label="Tài khoản người nhận lời chúc">
+        <span class="user-avatar-dot" aria-hidden="true">✨</span>
+        <span id="userNameText" class="user-name-label"></span>
+        <span class="user-caret" aria-hidden="true">▾</span>
+      </button>
+
+      <div id="userDropdown" class="user-dropdown" role="menu" aria-label="Tùy chọn người dùng">
+        <div class="user-dropdown-header">
+          <span class="user-dropdown-sub">Lời chúc dành riêng cho</span>
+          <strong id="userDropdownName" class="user-dropdown-name"></strong>
+        </div>
+        <button id="logoutBtn" type="button" class="user-logout-btn" role="menuitem">
+          <span aria-hidden="true">🚪</span>
+          <span>Đăng xuất</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- INTERACTIVE CHRISTMAS CARD OVERLAY (RESTORED FROM index2.html, CLEAR BACKGROUND) -->
+  <div id="cardOverlay" class="card-overlay" role="dialog" aria-modal="true" aria-labelledby="cardTitle">
+    <div class="card-scene">
+      <!-- Bìa thiệp họa tiết áo len đỏ-trắng -->
+      <div id="cardCover" class="card-cover" title="Nhấn để mở thiệp" role="button" tabindex="0" aria-label="Nhấn vào thiệp để mở">
+        <button type="button" id="closeCoverBtn" class="card-close-x card-cover-close" aria-label="Đóng thiệp" title="Đóng thiệp">&times;</button>
+        <div class="sweater-pattern">
+          <svg viewBox="0 0 240 330" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+            <defs>
+              <pattern id="knitZigzag" width="24" height="16" patternUnits="userSpaceOnUse">
+                <rect width="24" height="16" fill="#e43b24" />
+                <path d="M0,12 L6,6 L12,12 L18,6 L24,12" fill="none" stroke="#fff7f0" stroke-width="3" stroke-linecap="square" />
+                <rect x="5" y="1" width="3" height="3" fill="#fff7f0" />
+                <rect x="17" y="1" width="3" height="3" fill="#fff7f0" />
+              </pattern>
+              <g id="pixelSnowflake" fill="#fff7f0">
+                <rect x="-3" y="-36" width="6" height="72" />
+                <rect x="-36" y="-3" width="72" height="6" />
+                <rect x="-3" y="-32" width="6" height="64" transform="rotate(45)" />
+                <rect x="-3" y="-32" width="6" height="64" transform="rotate(-45)" />
+                <rect x="-12" y="-28" width="24" height="5" />
+                <rect x="-12" y="23" width="24" height="5" />
+                <rect x="-28" y="-12" width="5" height="24" />
+                <rect x="23" y="-12" width="5" height="24" />
+                <rect x="-9" y="-9" width="18" height="18" fill="#e43b24" />
+                <rect x="-4" y="-4" width="8" height="8" fill="#fff7f0" />
+              </g>
+            </defs>
+
+            <rect width="240" height="330" fill="#e43b24" />
+
+            <!-- Dải hoa văn trên -->
+            <rect x="0" y="12" width="240" height="16" fill="url(#knitZigzag)" />
+            <rect x="0" y="34" width="240" height="4" fill="#fff7f0" opacity="0.9" />
+            <g fill="#fff7f0">
+              <polygon points="20,56 30,44 40,56 30,68" />
+              <polygon points="60,56 70,44 80,56 70,68" />
+              <polygon points="100,56 110,44 120,56 110,68" />
+              <polygon points="140,56 150,44 160,56 150,68" />
+              <polygon points="180,56 190,44 200,56 190,68" />
+              <polygon points="220,56 230,44 240,56 230,68" />
+            </g>
+            <rect x="0" y="74" width="240" height="4" fill="#fff7f0" opacity="0.9" />
+            <rect x="0" y="84" width="240" height="16" fill="url(#knitZigzag)" />
+
+            <!-- Hàng bông tuyết lớn ở giữa -->
+            <use href="#pixelSnowflake" x="120" y="165" />
+            <use href="#pixelSnowflake" x="30" y="165" transform="scale(0.68) translate(14, 78)" />
+            <use href="#pixelSnowflake" x="210" y="165" transform="scale(0.68) translate(99, 78)" />
+
+            <!-- Chấm trang trí xen kẽ -->
+            <g fill="#fff7f0">
+              <rect x="64" y="118" width="5" height="5" />
+              <rect x="171" y="118" width="5" height="5" />
+              <rect x="64" y="207" width="5" height="5" />
+              <rect x="171" y="207" width="5" height="5" />
+            </g>
+
+            <!-- Dải hoa văn dưới -->
+            <rect x="0" y="230" width="240" height="16" fill="url(#knitZigzag)" />
+            <rect x="0" y="252" width="240" height="4" fill="#fff7f0" opacity="0.9" />
+            <g fill="#fff7f0">
+              <polygon points="20,274 30,262 40,274 30,286" />
+              <polygon points="60,274 70,262 80,274 70,286" />
+              <polygon points="100,274 110,262 120,274 110,286" />
+              <polygon points="140,274 150,262 160,274 150,286" />
+              <polygon points="180,274 190,262 200,274 190,286" />
+              <polygon points="220,274 230,262 240,274 230,286" />
+            </g>
+            <rect x="0" y="292" width="240" height="4" fill="#fff7f0" opacity="0.9" />
+            <rect x="0" y="302" width="240" height="16" fill="url(#knitZigzag)" />
+          </svg>
+        </div>
+        <div class="cover-hint" id="coverHint">Nhấn vào thiệp để mở</div>
+      </div>
+
+      <!-- Nội dung bên trong thiệp mở rộng -->
+      <div id="cardInside" class="card-inside">
+        <button type="button" id="closeCardBtn" class="card-close-x" aria-label="Đóng thiệp" title="Đóng thiệp">&times;</button>
+
+        <svg class="card-watermark" viewBox="0 0 660 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+          <defs>
+            <pattern id="starWatermark" width="84" height="84" patternUnits="userSpaceOnUse">
+              <polygon points="22,8 25,17 34,17 27,22 29,31 22,26 15,31 17,22 10,17 19,17" fill="none" stroke="#c8c8ce" stroke-width="1.6" />
+              <polygon points="64,46 66,52 73,52 68,56 70,63 64,59 58,63 60,56 55,52 62,52" fill="#d8d8de" />
+              <circle cx="62" cy="18" r="2.2" fill="#d0d0d6" />
+              <circle cx="18" cy="64" r="2.6" fill="#d0d0d6" />
+            </pattern>
+          </defs>
+          <rect width="660" height="420" fill="url(#starWatermark)" />
+        </svg>
+
+        <div class="card-inside-scroll">
+          <div class="card-left">
+            <div class="merry-badge">
+              <svg class="merry-top-icon" viewBox="0 0 70 42" aria-hidden="true">
+                <polygon points="35,4 22,28 48,28" fill="#df3a23" />
+                <rect x="32.5" y="28" width="5" height="6" fill="#df3a23" />
+                <circle cx="14" cy="18" r="2.2" fill="#df3a23" />
+                <circle cx="56" cy="16" r="2.2" fill="#df3a23" />
+                <polygon points="52,26 53.5,29 57,29 54,31 55,34 52,32 49,34 50,31 47,29 50.5,29" fill="#df3a23" />
+                <polygon points="18,30 19.5,33 23,33 20,35 21,38 18,36 15,38 16,35 13,33 16.5,33" fill="#df3a23" />
+              </svg>
+              <div class="badge-title">Merry<br />Christmas</div>
+              <svg class="merry-bottom-icon" viewBox="0 0 60 30" aria-hidden="true">
+                <polygon points="30,6 20,24 40,24" fill="none" stroke="#df3a23" stroke-width="2.2" stroke-linejoin="round" />
+                <circle cx="10" cy="14" r="2" fill="#df3a23" />
+                <circle cx="50" cy="14" r="2" fill="#df3a23" />
+              </svg>
+            </div>
+          </div>
+
+          <div class="card-right">
+            <div id="cardBadge" class="card-type-badge">🎄 Thiệp Giáng Sinh</div>
+            <h2 id="cardTitle" class="card-greeting"></h2>
+            <p id="cardGreetingIntro" class="card-intro-line"></p>
+            <p id="cardMessage" class="card-message"></p>
+
+            <div id="cardActionWrap" class="card-action-wrap">
+              <button id="openSpecialBtn" type="button" class="special-open-btn">Mở ngay</button>
+            </div>
+
+            <p id="cardSignature" class="card-sign-fade card-signature">
+              —— Thấy thư như thấy người ❤️ ——
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ALWAYS-ON WELCOME CALLOUT ABOVE SNOWMAN NAME -->
+  <div id="npcWelcomeBox" class="npc-welcome-box" role="button" tabindex="0" aria-label="Mở tương tác với Người tuyết của Bách">
+    <p class="npc-welcome-text">Chào mừng bạn đến với Ngôi làng giáng sinh. Hãy tương tác với người tuyết ngay để có trải nghiệm tốt nhất!</p>
+    <div class="npc-welcome-tail"></div>
+  </div>
+
+  <!-- INTERACTIVE SNOWMAN NPC SPEECH BUBBLE -->
+  <div id="npcBubble" class="npc-bubble" role="dialog" aria-live="polite" aria-label="Hội thoại với Người tuyết của Bách">
+    <div class="npc-bubble-header">
+      <span class="npc-name">⛄ Người tuyết của Bách</span>
+      <button id="npcCloseBtn" class="npc-close-btn" aria-label="Đóng hội thoại" title="Đóng">✕</button>
+    </div>
+    <p id="npcMessage" class="npc-message"></p>
+    <div id="npcChoices" class="npc-choices"></div>
+    <div class="npc-tail"></div>
+  </div>
+
+  <!-- FULLSCREEN SPECIAL GIFT MODAL (LOADS index3.html) -->
+  <a id="specialGiftLink" href="./index3.html" hidden aria-hidden="true"></a>
+  <div id="specialModal" class="special-modal" role="dialog" aria-modal="true" aria-label="Món quà đặc biệt">
+    <button id="closeSpecialModalBtn" type="button" class="special-modal-close" aria-label="Đóng món quà đặc biệt" title="Thoát">✕</button>
+    <iframe id="specialModalFrame" class="special-modal-frame" title="Món quà đặc biệt"></iframe>
+  </div>
+
+  <script src="script.js" defer></script>
+</body>
+
+</html>

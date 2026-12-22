@@ -1,0 +1,1212 @@
+* {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  background: #01071a;
+  font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+  color: #fff7ed;
+  user-select: none;
+}
+
+.font-display {
+    font-family: "Dancing Script", cursive;
+    font-weight: 700;
+    text-shadow: 0.5px 0 currentColor;
+    font-size: 18px;
+}
+
+#sceneCanvas {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: grab;
+}
+
+#sceneCanvas:active {
+  cursor: grabbing;
+}
+
+#sceneCanvas.hover-gift {
+  cursor: pointer;
+}
+
+.top-right-bar {
+  position: fixed;
+  top: 10px;
+  right: 12px;
+  z-index: 70;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.music-pill {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(8, 22, 56, 0.8);
+  border: 1px solid rgba(251, 191, 36, 0.58);
+  color: #fde68a;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  transition: all 0.25s ease;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+}
+
+.music-pill:hover {
+  background: rgba(127, 29, 29, 0.9);
+  border-color: #fde047;
+  transform: translateY(-1px);
+}
+
+.music-pill.playing {
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.55);
+}
+
+.user-menu-wrap {
+  position: relative;
+}
+
+.user-pill {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 36px;
+  max-width: min(52vw, 220px);
+  padding: 0 13px;
+  border-radius: 999px;
+  background: rgba(8, 22, 56, 0.82);
+  border: 1px solid rgba(251, 191, 36, 0.62);
+  color: #fffbeb;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.45);
+  transition: all 0.22s ease;
+}
+
+.user-pill:hover,
+.user-menu-wrap.open .user-pill {
+  background: rgba(24, 48, 102, 0.94);
+  border-color: #fef08a;
+  box-shadow:
+    0 6px 20px rgba(0, 0, 0, 0.5),
+    0 0 14px rgba(251, 191, 36, 0.28);
+}
+
+.user-avatar-dot {
+  font-size: 12px;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+.user-name-label {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-caret {
+  font-size: 11px;
+  color: #fde68a;
+  flex-shrink: 0;
+  transition: transform 0.2s ease;
+}
+
+.user-menu-wrap.open .user-caret {
+  transform: rotate(180deg);
+}
+
+.user-dropdown {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  min-width: 186px;
+  max-width: min(82vw, 240px);
+  padding: 8px;
+  border-radius: 14px;
+  background: linear-gradient(155deg, rgba(10, 26, 62, 0.96) 0%, rgba(19, 44, 94, 0.95) 100%);
+  border: 1.4px solid rgba(251, 191, 36, 0.72);
+  box-shadow:
+    0 14px 32px rgba(1, 7, 26, 0.68),
+    0 0 18px rgba(251, 191, 36, 0.18);
+  backdrop-filter: blur(8px);
+  opacity: 0;
+  transform: translateY(-6px) scale(0.96);
+  transform-origin: top right;
+  pointer-events: none;
+  transition: opacity 0.2s ease, transform 0.22s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+
+.user-menu-wrap.open .user-dropdown {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.user-dropdown-header {
+  padding: 6px 8px 8px;
+  margin-bottom: 6px;
+  border-bottom: 1px solid rgba(251, 191, 36, 0.24);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.user-dropdown-sub {
+  font-size: 10.5px;
+  color: rgba(254, 243, 199, 0.72);
+  font-weight: 500;
+}
+
+.user-dropdown-name {
+  font-size: 13px;
+  color: #fde68a;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-logout-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 9px;
+  border: 1px solid rgba(248, 113, 113, 0.35);
+  background: rgba(153, 27, 27, 0.42);
+  color: #fee2e2;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.user-logout-btn:hover {
+  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 100%);
+  border-color: #fef08a;
+  color: #ffffff;
+}
+
+.user-logout-btn:active {
+  transform: scale(0.98);
+}
+
+/* =========================================================================
+   CHRISTMAS GREETING CARD OVERLAY & FLIP ANIMATION (CLEAR UNBLURRED SCENE)
+   ========================================================================= */
+.card-overlay {
+  position: fixed;
+  inset: 0;
+  background: transparent;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.38s ease;
+  padding: 54px 16px 18px;
+}
+
+.card-overlay.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.card-close-x {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 25;
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(223, 58, 35, 0.35);
+  background: rgba(255, 250, 244, 0.94);
+  color: #b91c1c;
+  font-size: 21px;
+  font-weight: 700;
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 12px rgba(2, 6, 23, 0.22);
+  transition: transform 0.2s ease, background 0.2s ease, color 0.2s ease, border-color 0.2s ease;
+}
+
+.card-close-x:hover {
+  background: #df3a23;
+  border-color: #fef08a;
+  color: #ffffff;
+  transform: scale(1.08);
+}
+
+.card-close-x:active {
+  transform: scale(0.95);
+}
+
+.card-cover-close {
+  top: -12px;
+  right: -12px;
+  border-color: rgba(254, 240, 138, 0.9);
+  background: #b91c1c;
+  color: #fffbeb;
+  box-shadow: 0 6px 16px rgba(2, 6, 23, 0.45);
+}
+
+.card-cover-close:hover {
+  background: #dc2626;
+}
+
+.card-scene {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-width: 720px;
+  perspective: 1200px;
+}
+
+/* Bìa thiệp họa tiết áo len đỏ-trắng Bắc Âu */
+.card-cover {
+  position: relative;
+  width: min(74vw, 300px, calc((100dvh - 118px) * 3 / 4.1));
+  aspect-ratio: 3 / 4.1;
+  background: #ffffff;
+  padding: 12px;
+  box-shadow:
+    0 24px 56px rgba(2, 6, 23, 0.62),
+    0 0 0 1.5px rgba(255, 255, 255, 0.4);
+  transform: rotate(-6deg) scale(0.82);
+  opacity: 0;
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.45s ease;
+  cursor: pointer;
+}
+
+.card-cover::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #f5f2ee;
+  transform: rotate(3.5deg) translate(4px, 3px);
+  z-index: -1;
+  box-shadow: 0 12px 30px rgba(2, 6, 23, 0.42);
+}
+
+.card-cover.visible {
+  opacity: 1;
+  transform: rotate(-5.5deg) scale(1);
+}
+
+.card-cover.flip-out {
+  opacity: 0;
+  transform: rotateY(85deg) scale(0.92);
+  pointer-events: none;
+}
+
+.sweater-pattern {
+  width: 100%;
+  height: 100%;
+  background-color: #e43b24;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.sweater-pattern svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.cover-hint {
+  position: absolute;
+  bottom: -40px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: rgba(10, 24, 56, 0.86);
+  border: 1px solid rgba(251, 191, 36, 0.72);
+  color: #fffbeb;
+  font-size: 0.82rem;
+  font-weight: 700;
+  white-space: nowrap;
+  letter-spacing: 0.25px;
+  box-shadow: 0 6px 18px rgba(2, 6, 23, 0.5);
+}
+
+/* Mặt trong thiệp mở rộng (bố cục 2 cột & nền sao chìm, nút X cố định góc trên phải của thư) */
+.card-inside {
+  position: absolute;
+  width: min(92vw, 680px);
+  max-height: calc(100dvh - 76px);
+  background: #e9e9eb;
+  border-radius: 8px;
+  box-shadow:
+    0 26px 64px rgba(2, 6, 23, 0.65),
+    0 0 0 1.5px rgba(255, 255, 255, 0.55);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  opacity: 0;
+  transform: scale(0.88);
+  pointer-events: none;
+  transition: opacity 0.55s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.card-inside.visible {
+  opacity: 1;
+  transform: scale(1);
+  pointer-events: auto;
+}
+
+.card-watermark {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0.42;
+  pointer-events: none;
+}
+
+.card-inside-scroll {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  min-height: min(64vh, 420px);
+  max-height: calc(100dvh - 76px);
+  display: grid;
+  grid-template-columns: 0.92fr 1.26fr;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+.card-left {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 28px 18px;
+}
+
+.merry-badge {
+  transform: rotate(-10deg);
+  text-align: center;
+  color: #df3a23;
+}
+
+.merry-top-icon {
+  display: block;
+  width: 70px;
+  height: 42px;
+  margin: 0 auto -6px;
+}
+
+.merry-bottom-icon {
+  display: block;
+  width: 60px;
+  height: 30px;
+  margin: 2px auto 0;
+}
+
+.merry-badge .badge-title {
+  font-family: 'Mountains of Christmas', cursive;
+  font-size: clamp(2.0rem, 4.2vw, 2.9rem);
+  line-height: 0.98;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+}
+
+.card-right {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  padding: 28px 46px 24px 16px;
+  text-align: center;
+}
+
+/* Tên loại thiệp bên trên cùng */
+.card-type-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 4px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  line-height: 16px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  background: rgba(223, 58, 35, 0.11);
+  color: #b91c1c;
+  border: 1px solid rgba(223, 58, 35, 0.28);
+  margin-bottom: 10px;
+  max-width: 100%;
+}
+
+/* Ngay bên dưới là title của giftsData */
+.card-greeting {
+  font-family: 'Dancing Script', cursive;
+  font-size: clamp(1.5rem, 2.9vw, 2.1rem);
+  line-height: 1.2;
+  font-weight: 700;
+  color: #df3a23;
+  text-align: center;
+  margin-bottom: 14px;
+}
+
+.card-intro-line {
+  font-family: 'Dancing Script', cursive;
+  font-size: clamp(1.1rem, 1.85vw, 1.3rem);
+  line-height: 1.35;
+  font-weight: 700;
+  color: #9a3412;
+  margin-bottom: 8px;
+}
+
+.card-message {
+  font-family: 'Dancing Script', cursive;
+  font-size: clamp(1.15rem, 2.05vw, 1.44rem);
+  line-height: 1.58;
+  font-weight: 700;
+  color: #2b2b30;
+  text-align: center;
+  min-height: 106px;
+  margin-bottom: 14px;
+  white-space: pre-line;
+  word-break: break-word;
+  user-select: text;
+}
+
+.typing-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1.05em;
+  background: #df3a23;
+  margin-left: 2px;
+  vertical-align: -2px;
+  animation: blinkCursor 0.8s step-end infinite;
+}
+
+@keyframes blinkCursor {
+  50% { opacity: 0; }
+}
+
+.typing-word {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.typing-char {
+  display: inline-block;
+  white-space: pre;
+  opacity: 0;
+  animation: typingChar 0.01s linear forwards;
+}
+
+@keyframes typingChar {
+  to {
+    opacity: 1;
+  }
+}
+
+.card-sign-fade {
+  opacity: 0;
+  transform: translateY(6px);
+  transition: opacity 0.45s ease, transform 0.45s ease;
+}
+
+.card-sign-fade.visible {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+.card-signature {
+  margin-top: auto;
+  padding-top: 4px;
+  font-size: 13.5px;
+  line-height: 20px;
+  font-weight: 600;
+  color: rgba(185, 28, 28, 0.88);
+}
+
+@media (max-width: 760px) {
+  .card-inside {
+    width: min(92vw, 560px);
+  }
+
+  .card-right {
+    padding: 24px 40px 22px 14px;
+  }
+}
+
+@media (max-width: 640px) {
+  .top-right-bar {
+    top: 8px;
+    right: 10px;
+    gap: 6px;
+  }
+
+  .music-pill {
+    height: 31px;
+    padding: 0 9px;
+    font-size: 12px;
+  }
+
+  .user-pill {
+    height: 31px;
+    max-width: min(56vw, 168px);
+    padding: 0 10px;
+    font-size: 11.5px;
+    gap: 5px;
+  }
+
+  .user-dropdown {
+    min-width: 162px;
+    padding: 6px;
+    border-radius: 12px;
+  }
+
+  .user-dropdown-name {
+    font-size: 12px;
+  }
+
+  .user-logout-btn {
+    padding: 7px 9px;
+    font-size: 11.5px;
+  }
+
+  .card-overlay {
+    padding: 48px 12px 14px;
+  }
+
+  .card-close-x {
+    top: 8px;
+    right: 8px;
+    width: 30px;
+    height: 30px;
+    font-size: 19px;
+  }
+
+  .card-cover-close {
+    top: -10px;
+    right: -10px;
+  }
+
+  .card-cover {
+    width: min(70vw, 255px, calc((100dvh - 134px) * 3 / 4.1));
+    padding: 10px;
+  }
+
+  .cover-hint {
+    bottom: -36px;
+    font-size: 0.76rem;
+    padding: 4px 12px;
+  }
+
+  .card-inside {
+    width: min(94vw, 410px);
+    max-height: calc(100dvh - 68px);
+  }
+
+  .card-inside-scroll {
+    min-height: auto;
+    max-height: calc(100dvh - 68px);
+    grid-template-columns: 1fr;
+  }
+
+  .card-left {
+    padding: 16px 42px 4px;
+  }
+
+  .merry-badge svg:first-child {
+    width: 56px;
+    height: 34px;
+  }
+
+  .merry-badge svg:last-child {
+    width: 48px;
+    height: 24px;
+  }
+
+  .merry-badge .badge-title {
+    font-size: clamp(1.5rem, 6.2vw, 2.05rem);
+  }
+
+  .card-right {
+    padding: 6px 18px 18px;
+  }
+
+  .card-type-badge {
+    font-size: 11px;
+    padding: 3px 11px;
+    margin-bottom: 7px;
+  }
+
+  .card-greeting {
+    font-size: clamp(1.32rem, 5.2vw, 1.75rem);
+    margin-bottom: 8px;
+  }
+
+  .card-intro-line {
+    font-size: clamp(1.04rem, 4vw, 1.2rem);
+    margin-bottom: 6px;
+  }
+
+  .card-message {
+    font-size: clamp(1.06rem, 4.1vw, 1.26rem);
+    line-height: 1.52;
+    min-height: 68px;
+    margin-bottom: 10px;
+  }
+
+  .card-signature {
+    font-size: 12.5px;
+  }
+
+  .special-modal-close {
+    top: 12px;
+    right: 12px;
+    width: 36px;
+    height: 36px;
+    font-size: 16px;
+  }
+}
+
+@media (max-width: 360px) {
+  .card-overlay {
+    padding: 44px 8px 10px;
+  }
+
+  .card-inside {
+    width: 95vw;
+    max-height: calc(100dvh - 58px);
+  }
+
+  .card-inside-scroll {
+    max-height: calc(100dvh - 58px);
+  }
+
+  .card-left {
+    padding: 12px 38px 2px;
+  }
+
+  .merry-badge .badge-title {
+    font-size: 1.42rem;
+  }
+
+  .card-right {
+    padding: 6px 14px 14px;
+  }
+
+  .card-greeting {
+    font-size: 1.24rem;
+  }
+
+  .card-message {
+    font-size: 1.02rem;
+    min-height: 54px;
+  }
+}
+
+@media (max-height: 480px) {
+  .card-overlay {
+    padding: 44px 12px 10px;
+  }
+
+  .card-cover {
+    width: min(34vw, 185px, calc((100dvh - 102px) * 3 / 4.1));
+    padding: 7px;
+  }
+
+  .cover-hint {
+    bottom: -32px;
+    font-size: 0.72rem;
+    padding: 3px 10px;
+  }
+
+  .card-inside {
+    width: min(92vw, 620px);
+    max-height: calc(100dvh - 58px);
+  }
+
+  .card-inside-scroll {
+    min-height: auto;
+    max-height: calc(100dvh - 58px);
+    grid-template-columns: 0.82fr 1.38fr;
+  }
+
+  .card-left {
+    padding: 12px 10px;
+  }
+
+  .merry-badge svg:first-child {
+    width: 50px;
+    height: 30px;
+  }
+
+  .merry-badge svg:last-child {
+    width: 44px;
+    height: 22px;
+  }
+
+  .merry-badge .badge-title {
+    font-size: 1.6rem;
+  }
+
+  .card-right {
+    padding: 12px 40px 12px 10px;
+  }
+
+  .card-type-badge {
+    font-size: 10.5px;
+    padding: 2.5px 10px;
+    margin-bottom: 5px;
+  }
+
+  .card-greeting {
+    font-size: 1.35rem;
+    margin-bottom: 5px;
+  }
+
+  .card-intro-line {
+    font-size: 1rem;
+    margin-bottom: 4px;
+  }
+
+  .card-message {
+    font-size: 1.02rem;
+    line-height: 1.44;
+    min-height: 44px;
+    margin-bottom: 8px;
+  }
+
+  .card-signature {
+    font-size: 12px;
+  }
+}
+
+/* =========================================================================
+   INTERACTIVE SNOWMAN NPC SPEECH BUBBLE (NO SCROLLBAR, BALANCED 2x2 BUTTONS)
+   ========================================================================= */
+.npc-bubble {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 45;
+  width: min(92vw, 344px);
+  overflow: visible;
+  padding: 13px 14px 13px;
+  border-radius: 16px;
+  background: linear-gradient(155deg, rgba(11, 29, 68, 0.95) 0%, rgba(18, 42, 92, 0.93) 100%);
+  border: 1.5px solid rgba(251, 191, 36, 0.72);
+  box-shadow:
+    0 14px 34px rgba(1, 7, 26, 0.6),
+    0 0 18px rgba(56, 189, 248, 0.2),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  backdrop-filter: blur(5px);
+  color: #fffbeb;
+  opacity: 0;
+  pointer-events: none;
+  transform-origin: bottom center;
+  transition: opacity 0.24s ease;
+  will-change: transform, opacity;
+}
+
+.npc-bubble.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.npc-bubble-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(251, 191, 36, 0.28);
+}
+
+.npc-name {
+  font-family: "Pattaya", 'Segoe UI', sans-serif;
+  font-size: 16px;
+  letter-spacing: 0.02em;
+  color: #fde68a;
+  text-shadow: 0 1px 8px rgba(245, 158, 11, 0.35);
+}
+
+.npc-close-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 999px;
+  border: 1px solid rgba(251, 191, 36, 0.45);
+  background: rgba(15, 23, 42, 0.65);
+  color: #fde68a;
+  font-size: 11px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.npc-close-btn:hover {
+  background: #dc2626;
+  border-color: #fef08a;
+  color: #ffffff;
+  transform: scale(1.08);
+}
+
+.npc-message {
+  font-size: 12.5px;
+  line-height: 1.48;
+  color: #f8fafc;
+  min-height: 36px;
+  margin-bottom: 10px;
+  user-select: text;
+}
+
+.npc-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+
+.npc-choice-btn {
+  width: 100%;
+  min-height: 36px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(251, 191, 36, 0.5);
+  background: rgba(30, 58, 118, 0.78);
+  color: #fef3c7;
+  font-family: inherit;
+  font-size: 11.8px;
+  font-weight: 600;
+  text-align: center;
+  line-height: 1.25;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.npc-choice-btn:hover {
+  background: linear-gradient(135deg, rgba(185, 28, 28, 0.92), rgba(217, 119, 6, 0.88));
+  border-color: #fef08a;
+  color: #ffffff;
+  transform: translateY(-1px);
+  box-shadow: 0 4px 12px rgba(245, 158, 11, 0.3);
+}
+
+.npc-choice-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.npc-choice-btn.active {
+  background: rgba(14, 116, 144, 0.88);
+  border-color: #7dd3fc;
+  color: #e0f2fe;
+}
+
+.npc-choice-btn.full {
+  grid-column: 1 / -1;
+  white-space: normal;
+  text-align: center;
+}
+
+.npc-tail {
+  position: absolute;
+  bottom: -7px;
+  left: var(--tail-x, 78%);
+  width: 12px;
+  height: 12px;
+  background: rgba(16, 38, 86, 0.95);
+  border-right: 1.5px solid rgba(251, 191, 36, 0.72);
+  border-bottom: 1.5px solid rgba(251, 191, 36, 0.72);
+  transform: translateX(-50%) rotate(45deg);
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .npc-bubble {
+    width: min(90vw, 294px);
+    padding: 10px 11px 10px;
+    border-radius: 14px;
+  }
+
+  .npc-bubble-header {
+    margin-bottom: 6px;
+    padding-bottom: 4px;
+  }
+
+  .npc-name {
+    font-size: 13.5px;
+  }
+
+  .npc-close-btn {
+    width: 20px;
+    height: 20px;
+    font-size: 10px;
+  }
+
+  .npc-message {
+    font-size: 11px;
+    line-height: 1.42;
+    min-height: 28px;
+    margin-bottom: 8px;
+  }
+
+  .npc-choices {
+    gap: 6px;
+  }
+
+  .npc-choice-btn {
+    min-height: 31px;
+    padding: 5.5px 6px;
+    border-radius: 8px;
+    font-size: 10.4px;
+    line-height: 1.22;
+  }
+
+  .npc-tail {
+    width: 10px;
+    height: 10px;
+    bottom: -6px;
+  }
+}
+
+/* =========================================================================
+   SNOWMAN WELCOME CALLOUT (ABOVE SNOWMAN NAME TAG)
+   ========================================================================= */
+.npc-welcome-box {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 35;
+  width: min(78vw, 224px);
+  padding: 7px 10px;
+  border-radius: 11px;
+  background: linear-gradient(155deg, rgba(10, 26, 62, 0.92) 0%, rgba(20, 46, 98, 0.9) 100%);
+  border: 1.4px solid rgba(251, 191, 36, 0.78);
+  box-shadow:
+    0 10px 22px rgba(1, 7, 26, 0.5),
+    0 0 14px rgba(251, 191, 36, 0.18);
+  backdrop-filter: blur(5px);
+  color: #fffbeb;
+  cursor: pointer;
+  opacity: 1;
+  pointer-events: auto;
+  transition: opacity 0.55s ease, border-color 0.2s ease, box-shadow 0.2s ease;
+  will-change: transform, opacity;
+}
+
+.npc-welcome-box:hover {
+  border-color: #fef08a;
+  box-shadow:
+    0 14px 32px rgba(1, 7, 26, 0.65),
+    0 0 24px rgba(253, 224, 71, 0.38);
+}
+
+.npc-welcome-box.hidden {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.npc-welcome-text {
+  font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+  font-size: var(--welcome-font-px, 10px);
+  line-height: 1.38;
+  font-weight: 700;
+  color: #fffbeb;
+  text-align: center;
+}
+
+.npc-welcome-tail {
+  position: absolute;
+  bottom: -5.5px;
+  left: var(--tail-x, 78%);
+  width: 10px;
+  height: 10px;
+  background: rgba(18, 42, 92, 0.94);
+  border-right: 1.4px solid rgba(251, 191, 36, 0.78);
+  border-bottom: 1.4px solid rgba(251, 191, 36, 0.78);
+  transform: translateX(-50%) rotate(45deg);
+  pointer-events: none;
+}
+
+@media (max-width: 640px) {
+  .npc-welcome-box {
+    width: min(60vw, 174px);
+    padding: 5px 7.5px;
+    border-radius: 9px;
+  }
+
+  .npc-welcome-text {
+    font-size: var(--welcome-font-px, 7.8px);
+    line-height: 1.32;
+  }
+
+  .npc-welcome-tail {
+    width: 8px;
+    height: 8px;
+    bottom: -4.5px;
+  }
+}
+
+@media (max-width: 400px) {
+  .npc-welcome-box {
+    width: min(62vw, 168px);
+    padding: 4.5px 7px;
+  }
+
+  .npc-welcome-text {
+    font-size: var(--welcome-font-px, 7.5px);
+    line-height: 1.3;
+  }
+}
+
+/* =========================================================================
+   SPECIAL GIFT CARD ACTION BUTTON & FULLSCREEN MODAL (index3.html)
+   ========================================================================= */
+.card-action-wrap {
+  display: none;
+  justify-content: center;
+  margin-bottom: 16px;
+}
+
+.card-action-wrap.visible {
+  display: flex;
+}
+
+.special-open-btn {
+  padding: 10px 26px;
+  border-radius: 999px;
+  border: 1.5px solid #fde047;
+  background: linear-gradient(135deg, #dc2626 0%, #b91c1c 55%, #d97706 100%);
+  color: #fffbeb;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  box-shadow:
+    0 8px 22px rgba(185, 28, 28, 0.36),
+    0 0 14px rgba(251, 191, 36, 0.32);
+  opacity: 0;
+  transform: translateY(10px) scale(0.92);
+  pointer-events: none;
+  transition: opacity 0.42s ease, transform 0.42s cubic-bezier(0.22, 1.35, 0.36, 1), box-shadow 0.2s ease, filter 0.2s ease;
+}
+
+.card-action-wrap.revealed .special-open-btn {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.card-action-wrap.revealed .special-open-btn:hover {
+  transform: translateY(-2px) scale(1.03);
+  filter: brightness(1.08);
+  box-shadow:
+    0 12px 26px rgba(185, 28, 28, 0.48),
+    0 0 22px rgba(253, 224, 71, 0.55);
+}
+
+.card-action-wrap.revealed .special-open-btn:active {
+  transform: translateY(0) scale(0.98);
+}
+
+.special-modal {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  z-index: 200;
+  background: radial-gradient(ellipse 78% 68% at 50% 50%, #12254d 0%, #0a1632 50%, #050b1c 100%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+
+.special-modal.open {
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.special-modal-frame {
+  width: 100%;
+  height: 100%;
+  border: 0;
+  display: block;
+  background: transparent;
+}
+
+.special-modal-close {
+  position: fixed;
+  top: 14px;
+  right: 16px;
+  z-index: 210;
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(251, 191, 36, 0.72);
+  background: rgba(15, 23, 42, 0.78);
+  color: #fffbeb;
+  font-size: 18px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  backdrop-filter: blur(8px);
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.5);
+  transition: all 0.2s ease;
+}
+
+.special-modal-close:hover {
+  background: #dc2626;
+  border-color: #fef08a;
+  transform: scale(1.08);
+}

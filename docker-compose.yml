@@ -1,0 +1,114 @@
+services:
+  db:
+    image: mysql:8.4
+    container_name: christmas-mysql
+    restart: unless-stopped
+    environment:
+      TZ: Asia/Ho_Chi_Minh
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:-${DB_PASSWORD:-christmas_root_pwd}}
+      MYSQL_DATABASE: ${DB_NAME:-christmas}
+      MYSQL_USER: ${MYSQL_USER:-christmas_app}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:-${DB_PASSWORD:-christmas_app_pwd}}
+    # Low-memory MySQL 8.4 tuning for small VPS (saves ~300-400MB RAM & disk)
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      - --default-time-zone=+07:00
+      - --skip-log-bin
+      - --skip-name-resolve
+      - --performance-schema=OFF
+      - --mysqlx=OFF
+      - --max-connections=30
+      - --thread-cache-size=4
+      - --table-open-cache=200
+      - --table-definition-cache=400
+      - --innodb-buffer-pool-size=32M
+      - --innodb-log-buffer-size=4M
+      - --innodb-redo-log-capacity=32M
+      - --innodb-flush-log-at-trx-commit=2
+      - --temptable-max-ram=32M
+      - --tmp-table-size=16M
+      - --max-heap-table-size=16M
+      - --sort-buffer-size=256K
+      - --join-buffer-size=256K
+      - --read-buffer-size=128K
+      - --read-rnd-buffer-size=256K
+    volumes:
+      - mysql_data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/01-init.sql:ro
+    # Keep MySQL private inside the Docker network in production.
+    # Uncomment the lines below ONLY if you need local GUI access (e.g. MySQL Workbench):
+    # ports:
+    #   - "127.0.0.1:3307:3306"
+    deploy:
+      resources:
+        limits:
+          cpus: "${DB_CPU_LIMIT:-0.75}"
+          memory: "${DB_MEM_LIMIT:-320M}"
+        reservations:
+          memory: "128M"
+    healthcheck:
+      test: ["CMD-SHELL", 'MYSQL_PWD="$$MYSQL_PASSWORD" mysqladmin ping -h 127.0.0.1 -u"$$MYSQL_USER" --silent']
+      interval: 20s
+      timeout: 5s
+      retries: 10
+      start_period: 25s
+    networks:
+      - christmas_net
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+  app:
+    image: ${APP_IMAGE:-christmas-village:latest}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: christmas-app
+    init: true
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      # On VPS behind Nginx/Caddy, set APP_BIND_IP=127.0.0.1 in .env
+      - "${APP_BIND_IP:-0.0.0.0}:${APP_PORT:-3000}:3000"
+    environment:
+      NODE_ENV: production
+      NODE_OPTIONS: "--max-old-space-size=${APP_NODE_HEAP_MB:-128}"
+      TZ: Asia/Ho_Chi_Minh
+      PORT: 3000
+      DB_HOST: db
+      DB_PORT: 3306
+      DB_USER: ${MYSQL_USER:-christmas_app}
+      DB_PASSWORD: ${MYSQL_PASSWORD:-${DB_PASSWORD:-christmas_app_pwd}}
+      DB_NAME: ${DB_NAME:-christmas}
+      DB_POOL_LIMIT: ${DB_POOL_LIMIT:-5}
+      DB_POOL_MAX_IDLE: ${DB_POOL_MAX_IDLE:-2}
+      USERNAMES_CACHE_TTL_MS: ${USERNAMES_CACHE_TTL_MS:-5000}
+      HOME_AUDIO_URL: ${HOME_AUDIO_URL:-}
+      LOGIN_AUDIO_URL: ${LOGIN_AUDIO_URL:-}
+    deploy:
+      resources:
+        limits:
+          cpus: "${APP_CPU_LIMIT:-0.50}"
+          memory: "${APP_MEM_LIMIT:-160M}"
+        reservations:
+          memory: "48M"
+    networks:
+      - christmas_net
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"
+
+volumes:
+  mysql_data:
+    driver: local
+
+networks:
+  christmas_net:
+    driver: bridge
