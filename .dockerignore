@@ -10,6 +10,7 @@ dist
 
 # Dev-only & repository metadata
 .git
+.github
 .gitignore
 .proxyrc.json
 README.md

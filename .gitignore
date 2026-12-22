@@ -4,3 +4,6 @@ dist
 .env
 .env.*
 !.env.example
+*.sql
+*.sql.gz
+!db/init.sql
